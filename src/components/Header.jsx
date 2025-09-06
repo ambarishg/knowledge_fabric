@@ -5,7 +5,7 @@ const Header = () => {
     <Box
       bgGradient="linear(to-r, gray.800, gray.600, yellow.400)"
       color="white"
-      py={{ base: 6, md: 8 }}
+      py={{ base: 3, md: 4 }}
       px={{ base: 4, md: 12 }}
       boxShadow="lg"
     >
@@ -46,9 +46,6 @@ const Header = () => {
             Powering Industries. Ensuring Reliability.
           </Text>
         </Box>
-
-        {/* Spacer for balance */}
-        <Box display={{ base: "none", md: "block" }} width="60px" />
       </Flex>
     </Box>
   );

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, Input, useToast, Heading, VStack, HStack, Text,
@@ -17,7 +17,18 @@ const TableResult = ({ result }) => {
         <Thead>
           <Tr>
             {Object.keys(result[0]).map(column => (
-              <Th key={column}>{column}</Th>
+              <Th
+                key={column}
+                fontWeight="bold"
+                fontSize="md"
+                color="yellow.400"
+                bg="gray.800"
+                borderBottom="2px solid"
+                borderColor="yellow.500"
+                whiteSpace="nowrap"
+              >
+                {column}
+              </Th>
             ))}
           </Tr>
         </Thead>
@@ -45,6 +56,7 @@ const Chat = () => {
   const [isSending, setIsSending] = useState(false);
   const toast = useToast();
   const inputRef = useRef(null);
+  const messagesEndRef = useRef(null);
 
   const bgColor = useColorModeValue('gray.800', 'gray.900');
   const userMsgBg = useColorModeValue('yellow.600', 'yellow.400');
@@ -55,6 +67,13 @@ const Chat = () => {
   const inputBg = useColorModeValue('gray.900', 'gray.700');
   const placeholderColor = useColorModeValue('yellow.400', 'yellow.500');
   const headingColor = useColorModeValue('yellow.300', 'yellow.400');
+
+  // Scroll to last message when messages update
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages]);
 
   const sendMessage = async () => {
     if (!inputText.trim()) {
@@ -149,7 +168,7 @@ const Chat = () => {
 
   return (
     <Box
-      minH="100vh"
+      minH="90vh"
       bg={bgColor}
       display="flex"
       flexDirection="column"
@@ -180,7 +199,7 @@ const Chat = () => {
           overflow="hidden"
           textOverflow="ellipsis"
         >
-          {import.meta.env.VITE_TITLE || 'Industrial Maintenance Hub Chat'}
+          {import.meta.env.VITE_TITLE || 'Maintenance Copilot'}
         </Heading>
 
         <Box
@@ -203,40 +222,43 @@ const Chat = () => {
               Start the conversation...
             </Text>
           ) : (
-            messages.map(({ id, text, fromUser, status }) => (
-              <HStack key={id} justifyContent={fromUser ? 'flex-end' : 'flex-start'} mb={3}>
-                <Box
-                  maxW={fromUser ? "70%" : "100%"}
-                  w="full"
-                  bg={fromUser ? userMsgBg : botMsgBg}
-                  color={fromUser ? userMsgColor : botMsgColor}
-                  px={5}
-                  py={3}
-                  borderRadius="2xl"
-                  boxShadow="md"
-                  position="relative"
-                  fontSize="md"
-                  whiteSpace={typeof text === 'string' ? 'pre-wrap' : 'normal'}
-                  overflowX="auto"
-                >
-                  {typeof text === 'string' ? text : text /* JSX element like TableResult */}
-                  {status === 'error' && (
-                    <Text color="red.400" fontSize="xs" mt={1}>
-                      Failed to send
-                    </Text>
-                  )}
-                  {status === 'sent' && isSending && fromUser && (
-                    <Spinner
-                      size="xs"
-                      color={userMsgColor}
-                      position="absolute"
-                      bottom={1}
-                      right={3}
-                    />
-                  )}
-                </Box>
-              </HStack>
-            ))
+            <>
+              {messages.map(({ id, text, fromUser, status }) => (
+                <HStack key={id} justifyContent={fromUser ? 'flex-end' : 'flex-start'} mb={3}>
+                  <Box
+                    maxW={fromUser ? "70%" : "100%"}
+                    w="full"
+                    bg={fromUser ? userMsgBg : botMsgBg}
+                    color={fromUser ? userMsgColor : botMsgColor}
+                    px={5}
+                    py={3}
+                    borderRadius="2xl"
+                    boxShadow="md"
+                    position="relative"
+                    fontSize="md"
+                    whiteSpace={typeof text === 'string' ? 'pre-wrap' : 'normal'}
+                    overflowX="auto"
+                  >
+                    {typeof text === 'string' ? text : text /* JSX element like TableResult */}
+                    {status === 'error' && (
+                      <Text color="red.400" fontSize="xs" mt={1}>
+                        Failed to send
+                      </Text>
+                    )}
+                    {status === 'sent' && isSending && fromUser && (
+                      <Spinner
+                        size="xs"
+                        color={userMsgColor}
+                        position="absolute"
+                        bottom={1}
+                        right={3}
+                      />
+                    )}
+                  </Box>
+                </HStack>
+              ))}
+              <div ref={messagesEndRef} />
+            </>
           )}
         </Box>
 
