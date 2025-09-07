@@ -2,18 +2,48 @@ import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Box, Button, Input, useToast, Heading, VStack, HStack, Text,
-  IconButton, Spinner, useColorModeValue,
+  IconButton, Spinner, Divider, useColorModeValue,
   Table, Thead, Tbody, Tr, Th, Td,
 } from '@chakra-ui/react';
-import { ArrowRightIcon, RepeatIcon } from '@chakra-ui/icons';
+import { ArrowRightIcon, RepeatIcon, DownloadIcon } from '@chakra-ui/icons';
 
-// Chakra UI table component for rendering tabular data
+// Utility for downloading arrays of objects as CSV files
+const downloadCSV = (data, filename = "table_data.csv") => {
+  if (!Array.isArray(data) || data.length === 0) return;
+  const headers = Object.keys(data[0]);
+  const csvRows = [
+    headers.join(','),
+    ...data.map(row =>
+      headers.map(h => `"${(row[h] ?? '').toString().replace(/"/g, '""')}"`).join(',')
+    )
+  ].join('\n');
+  const blob = new Blob([csvRows], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+// Table component with download button, only when table is rendered
 const TableResult = ({ result }) => {
   if (!Array.isArray(result) || result.length === 0) return null;
-
   return (
-    <Box w="full" overflowX="auto">
-      <Table variant="simple" size="sm" color="yellow.200" w="full">
+    <Box w="full" overflowX="auto" position="relative" py={4}>
+      <Box position="absolute" top={2} right={2} zIndex={1}>
+        <IconButton
+          aria-label="Download table data"
+          icon={<DownloadIcon />}
+          colorScheme="yellow"
+          borderRadius="full"
+          size="sm"
+          onClick={() => downloadCSV(result, "table_data.csv")}
+        />
+      </Box>
+      <Table variant="simple" size="sm" color="yellow.200" w="full" mt={8}>
         <Thead>
           <Tr>
             {Object.keys(result[0]).map(column => (
@@ -45,9 +75,52 @@ const TableResult = ({ result }) => {
     </Box>
   );
 };
-
 TableResult.propTypes = {
   result: PropTypes.array.isRequired,
+};
+
+// Helper: Renders bot reply with optional datasource info
+const BotMessage = ({ content, datasource }) => {
+  const cardBg = useColorModeValue('gray.600', 'gray.900');
+  const dsColor = useColorModeValue('yellow.400', 'yellow.300');
+  return (
+    <Box>
+      <Box>
+        {typeof content === 'string' ? (
+          <Text fontSize="md">{content}</Text>
+        ) : (
+          content
+        )}
+      </Box>
+      {datasource && (
+        <Box mt={4} bg={cardBg} rounded="md" px={4} py={2}>
+          <Divider mb={1} borderColor={dsColor} />
+          <Text fontSize="xs" color={dsColor} fontWeight="medium">
+            Data source: {datasource}
+          </Text>
+        </Box>
+      )}
+    </Box>
+  );
+};
+BotMessage.propTypes = {
+  content: PropTypes.any.isRequired,
+  datasource: PropTypes.string,
+};
+
+const toRawText = (result) => {
+  if (Array.isArray(result)) {
+    if (result.length === 0) return "";
+    const headers = Object.keys(result[0]);
+    const rows = result.map(row => headers.map(h => row[h]).join(", "));
+    return [headers.join(", "), ...rows].join("\n");
+  } else if (typeof result === "object" && result !== null) {
+    return JSON.stringify(result, null, 2);
+  } else if (typeof result === "string") {
+    return result;
+  } else {
+    return "";
+  }
 };
 
 const Chat = () => {
@@ -68,7 +141,28 @@ const Chat = () => {
   const placeholderColor = useColorModeValue('yellow.400', 'yellow.500');
   const headingColor = useColorModeValue('yellow.300', 'yellow.400');
 
-  // Scroll to last message when messages update
+  // Download all messages as .txt file (chat history)
+  const downloadChatHistory = () => {
+    const content = messages
+      .map(msg => (msg.fromUser ? "User: " : "Bot: ") +
+        (msg.rawText ? msg.rawText :
+          (typeof msg.text === "string"
+            ? msg.text
+            : '')
+        )
+      )
+      .join('\n\n');
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'chat_history.txt');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   useEffect(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -89,6 +183,7 @@ const Chat = () => {
     const userMessage = {
       id: messageId,
       text: inputText.trim(),
+      rawText: inputText.trim(),
       fromUser: true,
       status: 'sent',
     };
@@ -104,17 +199,14 @@ const Chat = () => {
       });
 
       if (!response.ok) throw new Error('Failed to send message');
-
       const data = await response.json();
-      console.log('Server Response:', data);
 
-      if (!data.result) throw new Error('No reply from server');
+      if (!data.result && !data.datasource)
+        throw new Error('No reply from server');
 
       let botContent;
-
       try {
         if (Array.isArray(data.result)) {
-          // Render table for array of objects
           botContent = <TableResult result={data.result} />;
         } else if (typeof data.result === 'object' && data.result !== null) {
           botContent = (
@@ -130,9 +222,12 @@ const Chat = () => {
         botContent = data.result;
       }
 
+      const botRawText = toRawText(data.result);
+
       const botMessage = {
         id: messageId + 1,
-        text: botContent,
+        text: <BotMessage content={botContent} datasource={data.datasource} />,
+        rawText: botRawText,
         fromUser: false,
         status: 'received',
       };
@@ -189,19 +284,29 @@ const Chat = () => {
         p={6}
         minH="70vh"
       >
-        <Heading
-          as="h1"
-          size="lg"
-          fontWeight="bold"
-          color={headingColor}
-          userSelect="none"
-          whiteSpace="nowrap"
-          overflow="hidden"
-          textOverflow="ellipsis"
-        >
-          {import.meta.env.VITE_TITLE || 'Maintenance Copilot'}
-        </Heading>
-
+        <HStack w="full" justifyContent="space-between">
+          <Heading
+            as="h1"
+            size="lg"
+            fontWeight="bold"
+            color={headingColor}
+            userSelect="none"
+            whiteSpace="nowrap"
+            overflow="hidden"
+            textOverflow="ellipsis"
+          >
+            {import.meta.env.VITE_TITLE || 'Maintenance Copilot'}
+          </Heading>
+          <IconButton
+            aria-label="Download chat history"
+            icon={<DownloadIcon />}
+            colorScheme="yellow"
+            borderRadius="full"
+            variant="outline"
+            size="md"
+            onClick={downloadChatHistory}
+          />
+        </HStack>
         <Box
           flex="1"
           overflowY="auto"
@@ -239,7 +344,7 @@ const Chat = () => {
                     whiteSpace={typeof text === 'string' ? 'pre-wrap' : 'normal'}
                     overflowX="auto"
                   >
-                    {typeof text === 'string' ? text : text /* JSX element like TableResult */}
+                    {typeof text === 'string' ? text : text}
                     {status === 'error' && (
                       <Text color="red.400" fontSize="xs" mt={1}>
                         Failed to send
