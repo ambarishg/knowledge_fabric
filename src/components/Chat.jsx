@@ -6,6 +6,9 @@ import {
   Table, Thead, Tbody, Tr, Th, Td,
 } from '@chakra-ui/react';
 import { ArrowRightIcon, RepeatIcon, DownloadIcon } from '@chakra-ui/icons';
+import UniqueIdComponent from '../components/UniqueIdComponent';
+
+const token = window.sessionStorage.getItem('uniqueId');
 
 // Utility for downloading arrays of objects as CSV files
 const downloadCSV = (data, filename = "table_data.csv") => {
@@ -191,10 +194,14 @@ const Chat = () => {
     setInputText('');
     setIsSending(true);
 
+    console.log("TOKEN = ",token);
+
     try {
       const response = await fetch("http://127.0.0.1:8000/run-graph", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ question: userMessage.text }),
       });
 
@@ -272,6 +279,7 @@ const Chat = () => {
       px={4}
       py={6}
     >
+      <UniqueIdComponent />
       <VStack
         spacing={1}
         w="full"
