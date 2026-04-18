@@ -4,8 +4,6 @@ import { Link, useLocation } from "react-router-dom";
 
 const navLinks = [
   { label: "Chat", icon: ChatIcon, to: "/chat" },
-  { label: "EAM Chat", icon: ChatIcon, to: "/eam-chat" },  // New EAM Chat link
-  { label: "Sensor Chat", icon: ChatIcon, to: "/sensor-chat" },  // New EAM Chat link
 ];
 
 
